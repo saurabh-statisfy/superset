@@ -5,18 +5,18 @@ import { toast } from "@superset/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@superset/ui/tooltip";
 import { cn } from "@superset/ui/utils";
 import { workspaceTrpc } from "@superset/workspace-client";
-import { ArrowLeft, GitCompareArrows, ListTree, Square } from "lucide-react";
+import { ArrowLeft, GitCompareArrows, ListTree } from "lucide-react";
 import {
 	type MouseEvent,
 	type ReactNode,
 	useCallback,
 	useEffect,
+	useId,
 	useMemo,
 	useState,
 	useSyncExternalStore,
 } from "react";
 import { env } from "renderer/env.renderer";
-import { useTerminalAgentBindings } from "renderer/hooks/host-service/useTerminalAgentBindings";
 import { useWorkspaceEvent } from "renderer/hooks/host-service/useWorkspaceEvent";
 import { useDebouncedValue } from "renderer/hooks/useDebouncedValue";
 import { usePagePolicy } from "renderer/lib/clickPolicy";
@@ -29,9 +29,9 @@ import { pagesListInput } from "renderer/routes/_authenticated/_dashboard/utils/
 import { useWorkspace } from "renderer/routes/_authenticated/_dashboard/v2-workspace/providers/WorkspaceProvider";
 import type { StoreApi } from "zustand/vanilla";
 import type { CreateNewAgentSession } from "../../hooks/useAgentSessionLauncher";
-import { useChatWiring } from "../../hooks/usePaneRegistry/components/ChatSession/hooks/useSessionClient";
 import { usePRFlowState } from "../../hooks/usePRFlowState";
 import { useShipActions } from "../../hooks/useShipActions";
+import { useRightPaneLinkTarget } from "../../providers/RightPaneLinkTargetProvider";
 import { useWorkspaceGitStatus } from "../../providers/WorkspaceGitStatusProvider";
 import type { PagePaneData, PaneViewerData } from "../../types";
 import {
@@ -44,7 +44,7 @@ import {
 import { changesPillStats } from "../../utils/changesPillStats";
 import { focusOrAddTerminalPane } from "../../utils/focusTerminalPane";
 import { getShipMenuActions } from "../../utils/getShipMenuActions";
-import { openSubagentPaneInStore } from "../../utils/openSubagentPaneInStore";
+import { openPagePaneInStore } from "../../utils/openPagePaneInStore";
 import { ChangesStats } from "../ChangesStats";
 import { CommitForm } from "../CommitForm";
 import { CreatePrForm } from "../CreatePrForm";
@@ -104,6 +104,7 @@ export function WorkspaceActivityMenu({
 	const { workspace: currentWorkspace } = useWorkspace();
 	const [shipView, setShipView] = useState<ShipView | null>(null);
 	const [open, setOpen] = useState(false);
+	const newPageStatusId = useId();
 	const {
 		flowState,
 		sync: branchSync,
@@ -127,6 +128,7 @@ export function WorkspaceActivityMenu({
 	});
 
 	const pagePolicy = usePagePolicy("4-tier");
+	const rightPane = useRightPaneLinkTarget();
 	const utils = cloudTrpc.useUtils();
 	const seenAt = usePagesMenuSeenAt(workspaceId);
 	const markSeen = usePagesMenuSeenStore((state) => state.markSeen);
@@ -134,9 +136,7 @@ export function WorkspaceActivityMenu({
 	const [composing, setComposing] = useState(false);
 	const [now, setNow] = useState(() => Date.now());
 	const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
-	const chatWiring = useChatWiring();
 
-	const bindings = useTerminalAgentBindings(workspaceId);
 	const terminalUtils = workspaceTrpc.useUtils();
 	const killTerminal = workspaceTrpc.terminal.killSession.useMutation();
 	const subscribeAttachedStores = useCallback(
@@ -190,23 +190,18 @@ export function WorkspaceActivityMenu({
 			settledAttachedTerminalIdsKey,
 		],
 	);
-	const { processes, subagents } = useMemo(
-		() => collectBackgroundWork(bindings.values(), detachedTerminals),
-		[bindings, detachedTerminals],
+	const processes = useMemo(
+		() => collectBackgroundWork(detachedTerminals),
+		[detachedTerminals],
 	);
-	const stoppableAgentTasks = processes.filter(
-		(work) => work.stop?.type === "chat",
-	);
-	const runningCount =
-		processes.filter((work) => !work.detachedTerminal).length +
-		subagents.length;
+	const runningCount = processes.length;
 
 	useEffect(() => {
-		if (!open || processes.length + subagents.length === 0) return;
+		if (!open || processes.length === 0) return;
 		setNow(Date.now());
 		const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
 		return () => clearInterval(timer);
-	}, [open, processes.length, subagents.length]);
+	}, [open, processes.length]);
 
 	// This menu orders by publish time, not creation time, so it takes one
 	// large batch rather than the grid's scroll-sized one. Built once because
@@ -286,37 +281,23 @@ export function WorkspaceActivityMenu({
 			});
 			return;
 		}
-		onOpenPage(
-			{ pageId: page.id, slug: page.slug, title: page.title },
-			action === "newTab" ? "tab" : "split",
-		);
+		const pageData = { pageId: page.id, slug: page.slug, title: page.title };
+		if (rightPane) {
+			rightPane.reveal();
+			openPagePaneInStore(rightPane.store, pageData, "tab");
+			return;
+		}
+		onOpenPage(pageData, action === "newTab" ? "tab" : "split");
 	};
 
 	const handleOpenWork = (work: BackgroundWork) => {
 		handleOpenChange(false);
-		if (work.detachedTerminal) {
-			clearTerminalBackgroundMarker(workspaceId, work.terminalId);
-			focusOrAddTerminalPane(store, work.terminalId);
-			void terminalUtils.terminal.list.invalidate({ workspaceId });
-			return;
-		}
-		if (work.subagent) {
-			openSubagentPaneInStore(store, {
-				terminalId: work.terminalId,
-				subagentId: work.subagent.id,
-				agentId: work.subagent.agentId,
-				...(work.subagent.agentType
-					? { agentType: work.subagent.agentType }
-					: {}),
-			});
-			return;
-		}
-		onFocusAgentTerminal(work.terminalId);
+		clearTerminalBackgroundMarker(workspaceId, work.terminalId);
+		focusOrAddTerminalPane(store, work.terminalId);
+		void terminalUtils.terminal.list.invalidate({ workspaceId });
 	};
 
 	const handleStopWork = (work: BackgroundWork) => {
-		const target = work.stop;
-		if (!target) return;
 		setStopping((current) => new Set(current).add(work.key));
 		const release = () =>
 			setStopping((current) => {
@@ -324,35 +305,17 @@ export function WorkspaceActivityMenu({
 				next.delete(work.key);
 				return next;
 			});
-		const stopped =
-			target.type === "terminal"
-				? killTerminal
-						.mutateAsync({ terminalId: work.terminalId, workspaceId })
-						.then(() => {
-							clearTerminalBackgroundMarker(workspaceId, work.terminalId);
-							void terminalUtils.terminal.list.invalidate({ workspaceId });
-						})
-				: chatWiring.transport
-						.stopBackgroundTask({
-							commandId: crypto.randomUUID(),
-							sessionId: target.chatSessionId,
-							taskId: target.taskId,
-						})
-						.then((done) => {
-							if (!done) throw new Error("the agent did not stop the task");
-						});
-		void stopped
+		void killTerminal
+			.mutateAsync({ terminalId: work.terminalId, workspaceId })
+			.then(() => {
+				clearTerminalBackgroundMarker(workspaceId, work.terminalId);
+				void terminalUtils.terminal.list.invalidate({ workspaceId });
+			})
 			.catch((error: unknown) => {
 				console.warn("[WorkspaceActivityMenu] could not stop task", error);
 				toast.error(t({ message: "Couldn't stop the background task" }));
 			})
 			.finally(release);
-	};
-
-	const stopAll = () => {
-		for (const work of stoppableAgentTasks) {
-			if (!stopping.has(work.key)) handleStopWork(work);
-		}
 	};
 
 	const workRows = (items: BackgroundWork[]) =>
@@ -381,12 +344,11 @@ export function WorkspaceActivityMenu({
 						<button
 							type="button"
 							aria-label={t({ message: "Workspace activity" })}
+							aria-describedby={hasNew ? newPageStatusId : undefined}
 							className={cn(
-								"no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2 text-xs font-medium text-muted-foreground/80 transition-colors",
+								"no-drag relative flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2 text-xs font-medium text-muted-foreground/80 transition-colors",
 								"hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
 								open && "bg-muted/60 text-foreground",
-								hasNew &&
-									"border-blue-500/40 bg-blue-500/[0.08] text-blue-500 hover:bg-blue-500/[0.12] hover:text-blue-500",
 							)}
 						>
 							<ListTree className="size-3.5 shrink-0" />
@@ -401,13 +363,6 @@ export function WorkspaceActivityMenu({
 									<span className="tabular-nums">{workspace.length}</span>
 								)
 							)}
-							{hasNew && (
-								<span className="text-[10px] font-semibold">
-									<Trans context="badge on a page published since the menu was last opened">
-										New
-									</Trans>
-								</span>
-							)}
 							{triggerChangesStats && (
 								<>
 									<span className="h-3.5 w-px shrink-0 bg-border" />
@@ -417,11 +372,24 @@ export function WorkspaceActivityMenu({
 									</span>
 								</>
 							)}
+							{hasNew && (
+								<>
+									<span
+										aria-hidden="true"
+										className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-blue-500"
+									/>
+									<span id={newPageStatusId} className="sr-only">
+										<Trans context="badge on a page published since the menu was last opened">
+											New
+										</Trans>
+									</span>
+								</>
+							)}
 						</button>
 					</PopoverTrigger>
 				</TooltipTrigger>
 				<TooltipContent side="bottom">
-					<Trans>Background work and pages</Trans>
+					<Trans>Workspace activity</Trans>
 				</TooltipContent>
 			</Tooltip>
 			<PopoverContent
@@ -524,30 +492,7 @@ export function WorkspaceActivityMenu({
 								/>
 							</section>
 						)}
-						<MenuGroup
-							title={<Trans>Background processes</Trans>}
-							actions={
-								stoppableAgentTasks.length > 0 && (
-									<Tooltip>
-										<TooltipTrigger asChild>
-											<button
-												type="button"
-												aria-label={t({
-													message: "Stop all agent background processes",
-												})}
-												onClick={stopAll}
-												className="flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent"
-											>
-												<Square className="size-3 fill-current" />
-											</button>
-										</TooltipTrigger>
-										<TooltipContent side="top">
-											<Trans>Stop all agent background processes</Trans>
-										</TooltipContent>
-									</Tooltip>
-								)
-							}
-						>
+						<MenuGroup title={<Trans>Background processes</Trans>}>
 							<div className="max-h-48 overflow-y-auto">
 								{processes.length > 0
 									? workRows(processes)
@@ -556,13 +501,6 @@ export function WorkspaceActivityMenu({
 										: emptyRow(<Trans>Nothing running</Trans>)}
 							</div>
 						</MenuGroup>
-						{subagents.length > 0 && (
-							<MenuGroup title={<Trans>Subagents</Trans>}>
-								<div className="max-h-48 overflow-y-auto">
-									{workRows(subagents)}
-								</div>
-							</MenuGroup>
-						)}
 						<MenuGroup
 							title={<Trans>Pages</Trans>}
 							addLabel={t({ message: "New page" })}

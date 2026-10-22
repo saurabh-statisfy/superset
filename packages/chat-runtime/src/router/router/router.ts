@@ -1,17 +1,23 @@
 import {
+	backgroundSubagentInputSchema,
 	cancelTurnInputSchema,
 	closeSessionInputSchema,
 	createSessionInputSchema,
+	discoverSessionsInputSchema,
 	forkSessionInputSchema,
+	getItemBodiesInputSchema,
 	getItemsInputSchema,
+	getOutlineInputSchema,
 	getSessionInputSchema,
 	listSessionsInputSchema,
 	promptInputSchema,
 	queuedPromptInputSchema,
 	respondToApprovalInputSchema,
 	resumeQueueInputSchema,
+	rewindSessionInputSchema,
 	setConfigOptionInputSchema,
 	setModeInputSchema,
+	steerSubagentInputSchema,
 	stopBackgroundTaskInputSchema,
 } from "@superset/chat/protocol";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
@@ -65,7 +71,13 @@ export function createChatRouter(
 ) {
 	function guarded<T>(execute: () => T): T {
 		try {
-			return execute();
+			const result = execute();
+			if (result instanceof Promise) {
+				return result.catch((error: unknown) => {
+					throw mapCommandError(runtime, error);
+				}) as T;
+			}
+			return result;
 		} catch (error) {
 			throw mapCommandError(runtime, error);
 		}
@@ -120,6 +132,24 @@ export function createChatRouter(
 				guarded(() => runtime.commands.stopBackgroundTask(input)),
 			),
 
+		steerSubagent: t.procedure
+			.input(steerSubagentInputSchema)
+			.mutation(async ({ input }) => ({
+				result: (await guarded(() => runtime.commands.steerSubagent(input)))
+					? ("steered" as const)
+					: ("finished" as const),
+			})),
+
+		backgroundSubagent: t.procedure
+			.input(backgroundSubagentInputSchema)
+			.mutation(async ({ input }) => ({
+				result: (await guarded(() =>
+					runtime.commands.backgroundSubagent(input),
+				))
+					? ("moved" as const)
+					: ("refused" as const),
+			})),
+
 		respondToApproval: t.procedure
 			.input(respondToApprovalInputSchema)
 			.mutation(({ input }) =>
@@ -142,6 +172,16 @@ export function createChatRouter(
 				const { workspaceId, ...rest } = input;
 				const cwd = await options.resolveCwd(workspaceId);
 				return guarded(() => runtime.commands.forkSession({ ...rest, cwd }));
+			}),
+
+		rewindSession: t.procedure
+			.input(
+				rewindSessionInputSchema.extend({ workspaceId: z.string().min(1) }),
+			)
+			.mutation(async ({ input }) => {
+				const { workspaceId, ...rest } = input;
+				const cwd = await options.resolveCwd(workspaceId);
+				return guarded(() => runtime.commands.rewindSession({ ...rest, cwd }));
 			}),
 
 		closeSession: t.procedure
@@ -167,9 +207,33 @@ export function createChatRouter(
 				}),
 			),
 
+		discoverSessions: t.procedure
+			.input(discoverSessionsInputSchema)
+			.query(async ({ input }) => {
+				const cwd = await options.resolveCwd(input.workspaceId);
+				try {
+					return await runtime.commands.discoverSessions({
+						harness: input.harness,
+						scopeId: input.workspaceId,
+						cwd,
+						...(input.cursor ? { cursor: input.cursor } : {}),
+					});
+				} catch (error) {
+					throw mapCommandError(runtime, error);
+				}
+			}),
+
 		getItems: t.procedure
 			.input(getItemsInputSchema)
 			.query(({ input }) => runtime.commands.getItems(input)),
+
+		getOutline: t.procedure
+			.input(getOutlineInputSchema)
+			.query(({ input }) => runtime.commands.getOutline(input)),
+
+		getItemBodies: t.procedure
+			.input(getItemBodiesInputSchema)
+			.query(({ input }) => runtime.commands.getItemBodies(input)),
 	});
 }
 

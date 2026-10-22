@@ -1,15 +1,20 @@
 import { buildHostRoutingKey } from "@superset/shared/host-routing";
 import type { RouterOutputs } from "@superset/trpc";
+import type { HostConnectionStatus } from "@superset/workspace-client";
 import { useEffect, useMemo, useState } from "react";
 import { env } from "renderer/env.renderer";
 import { useActiveOrganizationId } from "renderer/hooks/useActiveOrganizationId";
 import { useRelayUrl } from "renderer/hooks/useRelayUrl";
 import { cloudTrpc } from "renderer/lib/cloud-trpc";
 import { getHostEventBus } from "renderer/lib/host-event-bus";
+import { hostPresence } from "./utils/hostPresence";
 
 type HostRow = RouterOutputs["host"]["roster"][number];
 
-export type KnownHostRow = HostRow & { isOnline: boolean };
+export type KnownHostRow = HostRow & {
+	isOnline: boolean;
+	isConnecting: boolean;
+};
 
 const NO_ROWS: HostRow[] = [];
 
@@ -55,7 +60,7 @@ export function useKnownHosts(): {
 		() =>
 			rows.map((row) => ({
 				...row,
-				isOnline: presence.get(row.machineId) ?? false,
+				...hostPresence(presence.get(row.machineId)),
 			})),
 		[rows, presence],
 	);
@@ -71,7 +76,7 @@ export function useKnownHosts(): {
 function useRelayPresence(
 	relayUrl: string,
 	rows: HostRow[],
-): Map<string, boolean> {
+): Map<string, HostConnectionStatus> {
 	const hostUrls = useMemo(
 		() =>
 			rows.map(
@@ -83,7 +88,7 @@ function useRelayPresence(
 			),
 		[rows, relayUrl],
 	);
-	const [presence, setPresence] = useState<Map<string, boolean>>(
+	const [presence, setPresence] = useState<Map<string, HostConnectionStatus>>(
 		() => new Map(),
 	);
 	useEffect(() => {
@@ -91,7 +96,7 @@ function useRelayPresence(
 			new Map(
 				hostUrls.map(([machineId, hostUrl]) => [
 					machineId,
-					getHostEventBus(hostUrl).getConnectionStatus().state === "open",
+					getHostEventBus(hostUrl).getConnectionStatus(),
 				]),
 			);
 		setPresence(read());

@@ -11,9 +11,9 @@ import { getAbout } from "@/lib/about";
 import { getAllPeople } from "@/lib/people";
 import { CompanyFacts } from "../components/CompanyFacts";
 import { CTASection } from "../components/CTASection";
+import { PhotoFan } from "../components/PhotoFan";
 import { FounderRow } from "./components/FounderRow";
 import { Investors } from "./components/Investors";
-import { PhotoFan } from "./components/PhotoFan";
 import { ProofLinks } from "./components/ProofLinks";
 import { Timeline } from "./components/Timeline";
 
@@ -208,7 +208,7 @@ export default async function TeamPage() {
 					<ProofLinks />
 					<div className="mt-14">
 						<Link
-							href="/join-us"
+							href="/careers"
 							className="inline-flex items-center gap-2 text-foreground hover:text-foreground/80 transition-colors group"
 						>
 							<Trans>We're hiring in San Francisco</Trans>

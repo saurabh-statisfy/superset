@@ -24,8 +24,10 @@ export {
 	type PageHeaderActions,
 	type PageHeaderOwner,
 	type PageHeaderPage,
+	type PageHeaderSharing,
 	type PageHeaderVersion,
 	PageShareButton,
+	type PageShareRole,
 	PageTitleMenu,
 	PageVersionBanner,
 	type PageVisibility,
@@ -33,6 +35,8 @@ export {
 } from "./components/PageHeader";
 export { useFramePointerDown } from "./hooks/useFramePointerDown";
 export { usePageStorageConnect } from "./hooks/usePageStorageConnect";
+export type { PageToolHost } from "./hooks/usePageTools";
+export { usePageToolsUnavailable } from "./hooks/usePageToolsUnavailable";
 export {
 	type CommentDraft,
 	type CommentIntent,

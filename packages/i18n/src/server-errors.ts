@@ -265,6 +265,27 @@ export const serverErrorMessages: Record<
 				"Cloud sandboxes are not enabled for {account}. Ask the Superset team for access.",
 			values: params,
 		}),
+	"serverError.cloudWorkspace.cloudNeedsPaidPlan": () =>
+		i18n._(
+			msg({
+				message:
+					"Cloud workspaces need a paid plan. Upgrade in Settings, Billing to start one.",
+			}),
+		),
+	"serverError.cloudWorkspace.usageLimitReached": () =>
+		i18n._(
+			msg({
+				message:
+					"Your organization has reached its cloud usage limit. Raise the limit or upgrade in Settings, Billing to start this workspace.",
+			}),
+		),
+	"serverError.cloudWorkspace.machineSizeNotAvailable": () =>
+		i18n._(
+			msg({
+				message:
+					"This machine size is not available for your organization. Pick another size",
+			}),
+		),
 	"serverError.cloudWorkspace.environmentHasNoRepositories": () =>
 		i18n._(
 			msg({
@@ -284,6 +305,12 @@ export const serverErrorMessages: Record<
 			msg({
 				message:
 					"The config repository must be one of the environment's repositories",
+			}),
+		),
+	"serverError.environment.limitReached": (params) =>
+		i18n._(
+			msg({
+				message: `Your organization has reached its limit of ${params?.limit} environments. Archive one, or upgrade in Settings, Billing to add more.`,
 			}),
 		),
 	"serverError.githubUser.notConfigured": () =>
@@ -615,6 +642,12 @@ export const serverErrorMessages: Record<
 				message: "You don't have permission to remove this member",
 			}),
 		),
+	"serverError.page.cannotComment": () =>
+		i18n._(
+			msg({
+				message: "You can view this page but not comment on it",
+			}),
+		),
 	"serverError.page.failedToCreatePage": () =>
 		i18n._(
 			msg({
@@ -729,6 +762,24 @@ export const serverErrorMessages: Record<
 		i18n._(
 			msg({
 				message: "Failed to post reply",
+			}),
+		),
+	"serverError.pageComment.imageExpired": () =>
+		i18n._(
+			msg({
+				message: "The image upload expired — attach it again",
+			}),
+		),
+	"serverError.pageComment.imageNotFound": () =>
+		i18n._(
+			msg({
+				message: "Image not found — upload it first",
+			}),
+		),
+	"serverError.pageComment.onlyImages": () =>
+		i18n._(
+			msg({
+				message: "Only images can be attached to a comment",
 			}),
 		),
 	"serverError.pageComment.onlyTheAuthorCanEdit": () =>
@@ -848,6 +899,25 @@ export const serverErrorMessages: Record<
 			message: "Unknown plugin {plugin}",
 			values: params,
 		}),
+	"serverError.sharing.invitationNotPending": () =>
+		i18n._(
+			msg({
+				message: "That invitation is no longer pending",
+			}),
+		),
+	"serverError.sharing.notInOrganization": () =>
+		i18n._(
+			msg({
+				message:
+					"You can only share with people and teams in this organization",
+			}),
+		),
+	"serverError.sharing.onlyOwner": () =>
+		i18n._(
+			msg({
+				message: "Only the owner can change who this is shared with",
+			}),
+		),
 	"serverError.support.failedToSavePrompt": () =>
 		i18n._(
 			msg({
@@ -1018,6 +1088,18 @@ export const serverErrorMessages: Record<
 		i18n._(
 			msg({
 				message: "Not a member of this organization",
+			}),
+		),
+	"serverError.workspaces.restoreBranchMissing": (params) =>
+		i18n._(
+			msg({
+				message: `Branch "${params?.branch}" is not on this device or on ${params?.remote}. Only pushed commits can be restored.`,
+			}),
+		),
+	"serverError.workspaces.restoreFetchFailed": (params) =>
+		i18n._(
+			msg({
+				message: `Could not reach ${params?.remote} to look for branch "${params?.branch}". Check your connection and access to ${params?.remote}, then try again.`,
 			}),
 		),
 };
