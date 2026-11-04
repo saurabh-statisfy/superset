@@ -14,6 +14,20 @@ export type AdapterEvent =
 	| { kind: "turn"; turn: Turn }
 	| { kind: "session"; session: Partial<SessionState> };
 
+export type AttachmentPart = Extract<UserContent, { type: "attachment" }>;
+
+/** `data` is an image's bytes, base64; empty for any other file, which goes by `path`. */
+export type ResolvedAttachment = {
+	path: string;
+	mimeType: string;
+	data: string;
+};
+
+/** Null when the bytes cannot be had: the adapter tells the agent so. */
+export type ResolveAttachment = (
+	part: AttachmentPart,
+) => Promise<ResolvedAttachment | null>;
+
 export type HarnessStartOptions = {
 	cwd: string;
 	modeId?: string;
@@ -37,7 +51,8 @@ export interface HarnessAdapter {
 	steer?(content: UserContent[]): Promise<boolean>;
 	respondToApproval(approvalId: string, decision: Decision): void;
 	setMode(modeId: string): void;
-	setConfigOption?(configId: string, value: string): void;
+	/** Resolves false when the agent refused the change. */
+	setConfigOption?(configId: string, value: string): Promise<boolean>;
 	/**
 	 * Branch this session, returning the harness id of the copy. Absent, or
 	 * null, when the harness cannot: the agent has to advertise it.

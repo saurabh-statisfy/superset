@@ -21,7 +21,7 @@ export type SessionDurableEnvelope = Extract<
 export const sessionWorkspaceOptions = {
 	workspace: string().required().desc("Workspace ID"),
 	host: string().desc(
-		"Host the workspace lives on (default: the cloud if your account has cloud workspaces, else this machine)",
+		"Host the workspace lives on, or `cloud` (default: the cloud if your account has cloud workspaces, else this machine)",
 	),
 	local: boolean().desc("The workspace is on this machine"),
 };
@@ -36,7 +36,7 @@ export async function callSessions<T>(call: () => Promise<T>): Promise<T> {
 		) {
 			throw new CLIError(
 				"This host is too old for `superset sessions` — update host-service",
-				"Update host-service or the Superset desktop app on that host",
+				"Update host-service or the Paradev desktop app on that host",
 			);
 		}
 		throw error;

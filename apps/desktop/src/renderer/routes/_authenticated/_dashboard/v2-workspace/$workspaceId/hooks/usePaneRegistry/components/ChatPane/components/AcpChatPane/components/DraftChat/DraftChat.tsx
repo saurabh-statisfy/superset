@@ -1,4 +1,3 @@
-import { emptySnapshot } from "@superset/chat/core";
 import type { UserContent } from "@superset/chat/protocol";
 import { ComposerDropZone } from "@superset/chat-ui/ComposerDropZone";
 import type { ReactNode } from "react";
@@ -12,24 +11,26 @@ import {
 	WorkDrawer,
 	type WorkDrawerHandle,
 } from "../../../../../ChatSession/components/WorkDrawer";
+import { ChatPaneActionsProvider } from "../../../../../ChatSession/providers/ChatPaneActionsProvider";
 import { heldPromptQueue } from "../../../../../ChatSession/utils/heldPromptQueue";
 
 const NO_COMMANDS: never[] = [];
-const NO_TASKS: never[] = [];
-const EMPTY_SNAPSHOT = emptySnapshot();
-const IGNORE = () => {};
 
 export function DraftChat({
 	draftKey,
+	getOpenFilePaths,
 	isActive,
 	notice,
+	onOpenHistory,
 	onQueue,
 	queued,
 	workspaceId,
 }: {
 	draftKey: string;
+	getOpenFilePaths?: () => ReadonlySet<string>;
 	isActive: boolean;
 	notice: ReactNode;
+	onOpenHistory?: () => void;
 	onQueue: (content: UserContent[]) => void;
 	queued: UserContent[][];
 	workspaceId: string;
@@ -52,27 +53,26 @@ export function DraftChat({
 			<div className="min-h-0 flex-1" />
 			<ConnectionNotice>{notice}</ConnectionNotice>
 			<WorkDrawer
-				onAppendToComposer={(text) => composerRef.current?.appendText(text)}
 				onExit={(exit) => composerRef.current?.returnFocus(exit === "history")}
-				onMoveToBackground={IGNORE}
-				onOpenSubagent={IGNORE}
-				onStop={IGNORE}
 				paneRef={paneRef}
 				queue={promptQueue}
 				ref={drawerRef}
-				snapshot={EMPTY_SNAPSHOT}
-				tasks={NO_TASKS}
 			/>
-			<Composer
-				availableCommands={NO_COMMANDS}
-				canQueue={promptQueue !== undefined}
-				draftKey={draftKey}
-				inputRef={composerRef}
-				isActive={isActive}
-				onEnterDrawer={enterDrawer}
-				onSend={(content) => onQueue(content)}
+			<ChatPaneActionsProvider
+				getOpenFilePaths={getOpenFilePaths}
 				workspaceId={workspaceId}
-			/>
+			>
+				<Composer
+					availableCommands={NO_COMMANDS}
+					draftKey={draftKey}
+					inputRef={composerRef}
+					isActive={isActive}
+					onEnterDrawer={enterDrawer}
+					onOpenHistory={onOpenHistory}
+					onSend={(content) => onQueue(content)}
+					workspaceId={workspaceId}
+				/>
+			</ChatPaneActionsProvider>
 		</ComposerDropZone>
 	);
 }

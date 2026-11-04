@@ -46,7 +46,7 @@ export function useReleaseNotesCard(): SidebarCardEntry | null {
 
 	return {
 		id: `release-notes-${version}`,
-		title: t({ message: `Superset ${version}` }),
+		title: t({ message: `Paradev ${version}` }),
 		description: formatReleaseDate(release.date, { withYear: false }),
 		media: release.image ? (
 			<img
@@ -67,7 +67,7 @@ export function useReleaseNotesCard(): SidebarCardEntry | null {
 		children: (
 			<ReleaseNotesDialog
 				open={isDialogOpen}
-				releases={releases}
+				release={release}
 				onClose={() => {
 					setDialogOpen(false);
 					dismiss();

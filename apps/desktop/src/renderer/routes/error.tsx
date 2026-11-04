@@ -55,7 +55,7 @@ export function ErrorPage({ error, info }: ErrorComponentProps) {
 							{t(
 								msg({
 									message:
-										"Superset hit an unexpected error. Reload to try again.",
+										"Paradev hit an unexpected error. Reload to try again.",
 								}),
 							)}
 						</p>
