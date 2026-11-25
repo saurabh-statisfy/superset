@@ -55,7 +55,7 @@ export default command({
 	run: async ({ ctx, options }) => {
 		const organizationId = ctx.config.organizationId;
 		if (!organizationId) {
-			throw new CLIError("No active organization", "Run: superset auth login");
+			throw new CLIError("No active organization", "Run: paradev auth login");
 		}
 
 		const sessionOperations = [
@@ -109,7 +109,11 @@ export default command({
 			: (options.prompt ?? "");
 
 		const uploadedIds = options.attachment
-			? await uploadAttachments(target.client, options.attachment)
+			? await uploadAttachments({
+					target,
+					api: ctx.api,
+					paths: options.attachment,
+				})
 			: [];
 		const attachmentIds = [...(options.attachmentId ?? []), ...uploadedIds];
 

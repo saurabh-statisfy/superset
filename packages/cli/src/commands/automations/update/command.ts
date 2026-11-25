@@ -22,7 +22,7 @@ export default command({
 			"Replace the whole trigger set with this JSON array. See --triggers-file",
 		),
 		triggersFile: string().desc(
-			"Path to a JSON file holding the replacement trigger set. Fetch the current set with `superset automations get <id>` and resend the entries you want to keep, with their `id`, or they are deleted",
+			"Path to a JSON file holding the replacement trigger set. Fetch the current set with `paradev automations get <id>` and resend the entries you want to keep, with their `id`, or they are deleted",
 		),
 		timezone: string().desc("New IANA timezone"),
 		dtstart: string().desc("New ISO 8601 start anchor"),
@@ -47,7 +47,7 @@ export default command({
 				"Machine size of each run's new cloud workspace: `small`, `medium` (the default) or `large`; `xlarge` and `2xlarge` where your plan includes them. Only for a cloud automation",
 			),
 		continueSession: boolean().desc(
-			"Continue the agent session the previous run left (--continue-session) or start a new one each run (--no-continue-session). Requires a pinned workspace",
+			"Continue the agent session the previous run left (--continue-session) or start a new one each run (--no-continue-session). With no pinned workspace, the next run's workspace is kept for the runs after it",
 		),
 		session: boolean().desc(
 			"Switch to session mode: no project, each run creates a project-less session workspace",
@@ -90,12 +90,6 @@ export default command({
 
 		// Ahead of every mutation: `setEnabled` runs before the update, and a
 		// combination the server will refuse must not flip `enabled` first.
-		if (options.session && options.continueSession) {
-			throw new CLIError(
-				"--continue-session requires a pinned workspace",
-				"Session mode has none; drop --session or pass --no-continue-session",
-			);
-		}
 		if (options.rrule && (options.triggers || options.triggersFile)) {
 			throw new CLIError(
 				"Pass a schedule either as --rrule or inside the trigger set, not both",
@@ -163,10 +157,7 @@ export default command({
 		if (cloud) {
 			const organizationId = ctx.config.organizationId;
 			if (!organizationId) {
-				throw new CLIError(
-					"No active organization",
-					"Run: superset auth login",
-				);
+				throw new CLIError("No active organization", "Run: paradev auth login");
 			}
 			cloudTarget = (
 				await resolveCloudAutomationTarget({
@@ -180,10 +171,7 @@ export default command({
 		} else if (options.workspace || options.project) {
 			const organizationId = ctx.config.organizationId;
 			if (!organizationId) {
-				throw new CLIError(
-					"No active organization",
-					"Run: superset auth login",
-				);
+				throw new CLIError("No active organization", "Run: paradev auth login");
 			}
 			target = await resolveAutomationTarget({
 				organizationId,
