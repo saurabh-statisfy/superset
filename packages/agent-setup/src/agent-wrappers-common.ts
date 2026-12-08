@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { quoteSingleShell } from "@superset/shared/agent-prompt-launch";
+import { wrapperBinDirCasePattern } from "./agent-binary";
 import { SUPERSET_MANAGED_BINARIES } from "./agent-setup-targets";
 import { ARTIFACT_GUARD_SCRIPT_NAME } from "./artifact-guard-hook";
 import { NOTIFY_SCRIPT_NAME } from "./notify-hook";
@@ -143,7 +145,7 @@ function buildRealBinaryResolver(): string {
     [ -z "$dir" ] && continue
     dir="\${dir%/}"
     case "$dir" in
-      "${getBinDir()}"|"$HOME"/.paradev/bin|"$HOME"/.paradev-*/bin|"$HOME"/.superset/bin|"$HOME"/.superset-*/bin) continue ;;
+      ${wrapperBinDirCasePattern()}) continue ;;
     esac
     candidate="$dir/$name"
     [ -x "$candidate" ] && [ ! -d "$candidate" ] || continue
@@ -227,6 +229,21 @@ export function getWrapperPath(binaryName: string): string {
 	return path.join(getBinDir(), binaryName);
 }
 
+function buildExitReportBlock(): string {
+	return `if [ -n "$_superset_owns_launch" ] && [ -z "$_superset_skip_launch_report" ] \\
+  && [ -n "$SUPERSET_TERMINAL_ID" ] && [ -n "$SUPERSET_HOME_DIR" ] \\
+  && [ -x "$SUPERSET_HOME_DIR/${MANAGED_NOTIFY_RELATIVE_PATH}" ]; then
+  "$REAL_BIN" "$@"
+  _superset_status=$?
+  if [ "$_superset_status" -lt 128 ]; then
+    "$SUPERSET_HOME_DIR/${MANAGED_NOTIFY_RELATIVE_PATH}" '{"hook_event_name":"SessionEnd"}' >/dev/null 2>&1 </dev/null || true
+  fi
+  exit "$_superset_status"
+fi
+
+`;
+}
+
 export interface BuildWrapperScriptOptions {
 	/**
 	 * `BuiltinAgentId` for the wrapped binary (e.g. "claude", "codex"). When
@@ -243,6 +260,15 @@ export interface BuildWrapperScriptOptions {
 	 */
 	agentId?: string;
 	beforeLaunch?: string;
+	/**
+	 * For a harness with no session-end hook: run it as a child and report
+	 * its exit, so a session quit in the middle of a turn does not stay
+	 * "working". A signal death is not reported, which keeps a session that
+	 * died with its pty a resume candidate.
+	 */
+	reportExit?: boolean;
+	/** Used only when PATH has no such binary, so the user's own install wins. */
+	fallbackBinary?: string;
 }
 
 /**
@@ -282,6 +308,15 @@ fi
 `;
 }
 
+function buildFallbackBinaryBlock(fallbackBinary: string | undefined): string {
+	if (!fallbackBinary) return "";
+	const quoted = quoteSingleShell(fallbackBinary);
+	return `if [ -z "$REAL_BIN" ] && [ -x ${quoted} ] && [ ! -d ${quoted} ]; then
+  REAL_BIN=${quoted}
+fi
+`;
+}
+
 export function buildWrapperScript(
 	binaryName: string,
 	execLine: string,
@@ -292,23 +327,25 @@ export function buildWrapperScript(
 		? `if [ -z "$SUPERSET_AGENT_ID" ]; then
 export SUPERSET_AGENT_ID="${options.agentId}"
 export SUPERSET_AGENT_LAUNCH_ID="$$-$(date +%s)"
+_superset_owns_launch="1"
 
 ${buildLaunchReportBlock()}fi
 
 `
 		: "";
+	const exitReport = options.reportExit ? buildExitReportBlock() : "";
 	return `#!/bin/bash
 ${WRAPPER_MARKER}
 # Superset wrapper for ${binaryName}
 
 ${buildLoopGuard(binaryName)}${buildRealBinaryResolver()}
 REAL_BIN="$(find_real_binary "${binaryName}")"
-if [ -z "$REAL_BIN" ]; then
+${buildFallbackBinaryBlock(options.fallbackBinary)}if [ -z "$REAL_BIN" ]; then
   echo "${getMissingBinaryMessage(binaryName)}" >&2
   exit 127
 fi
 
-${options.beforeLaunch ?? ""}${identity}${execLine}
+${options.beforeLaunch ?? ""}${identity}${exitReport}${execLine}
 `;
 }
 

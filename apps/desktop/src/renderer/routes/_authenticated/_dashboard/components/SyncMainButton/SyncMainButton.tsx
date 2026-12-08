@@ -104,10 +104,9 @@ export function SyncMainButton() {
 					aria-label={t({ message: "Sync main into all worktrees" })}
 					className="no-drag relative text-muted-foreground hover:text-foreground"
 				>
-					<LuGitMerge
-						className={cn("size-3.5", isSyncing && "animate-pulse")}
-						strokeWidth={1.5}
-					/>
+					<span className={cn("flex", isSyncing && "animate-pulse")}>
+						<LuGitMerge className="size-3.5" strokeWidth={1.5} />
+					</span>
 				</Button>
 			</TooltipTrigger>
 			<TooltipContent side="bottom">
